@@ -1,36 +1,140 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 勤怠管理ダッシュボード
 
-## Getting Started
+月次勤怠データの登録・集計・フィルタを行うWebアプリです。
+外部DBやサーバー不要で、データはブラウザの localStorage に保存されます。
 
-First, run the development server:
+## 作成目的
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+SES勤務経験を通じて、みなし残業・欠勤・早退・深夜労働を月ごとに把握しにくいという課題を感じていました。
+その課題を解決するため、Next.js で勤怠データを登録・集計できる業務アプリを開発しました。
+ポートフォリオとして、Next.js / TypeScript / React での一人称対応力を示すことを目的としています。
+
+## 想定利用シーン
+
+- SES・派遣・フリーランスなど、給与計算の基礎データを自分で管理したい個人
+- みなし残業の消化状況をリアルタイムで把握したいエンジニア
+- 勤怠システムへの入力前の一次記録として活用
+
+## 使用技術
+
+| カテゴリ | 技術 |
+|---|---|
+| フレームワーク | Next.js 16 (App Router) |
+| UI ライブラリ | React 19 |
+| 言語 | TypeScript |
+| スタイリング | Tailwind CSS v4 |
+| フォーム | React Hook Form v7 |
+| バリデーション | Zod v4 |
+| データ保存 | localStorage |
+| デプロイ | Vercel（無料枠） |
+
+## 機能一覧
+
+### 勤怠登録
+- 日付・出勤/退勤時刻・休憩時間・欠勤フラグを入力
+- 早退時間・深夜労働時間・メモを記録
+- Zod によるバリデーション（必須チェック・数値範囲）
+
+### 勤怠一覧
+- 日付・出退勤時刻・労働時間・残業時間・深夜労働時間・ステータスを一覧表示
+- 編集・削除操作
+- 土日の視覚的区別（背景色）
+
+### 月次集計
+- 出勤日数 / 欠勤日数
+- 総労働時間 / 残業時間 / 深夜労働時間 / 早退時間
+- みなし残業超過時間（基準45h/月）
+- みなし残業消化率のゲージ表示
+
+### フィルタ機能
+- 月別フィルタ
+- 欠勤あり / 残業あり / 深夜労働ありで絞り込み
+- フィルタリセット
+
+### ダッシュボード
+- 今月の出勤日数・欠勤日数・総労働時間・残業時間・みなし超過をカード表示
+- 直近5件の登録データ表示
+- クイックアクションボタン
+
+## 画面構成
+
+```
+/ （シングルページ、タブ切り替え）
+├── ダッシュボード  ← 今月の集計カード＋直近データ
+├── 登録            ← 勤怠入力フォーム
+├── 一覧            ← フィルタ＋テーブル
+└── 月次集計        ← 詳細集計＋みなし残業ゲージ
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## ディレクトリ構成
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+src/
+├── app/
+│   ├── page.tsx          ← メインページ（タブ制御）
+│   └── layout.tsx
+├── components/
+│   ├── DashboardCards.tsx   ← 集計カード
+│   ├── AttendanceForm.tsx   ← 登録・編集フォーム
+│   ├── AttendanceTable.tsx  ← 一覧テーブル
+│   ├── MonthlySummary.tsx   ← 月次集計
+│   └── FilterPanel.tsx      ← フィルタUI
+├── hooks/
+│   └── useAttendance.ts     ← CRUD・フィルタロジック
+├── utils/
+│   └── attendanceCalculator.ts ← 労働時間・残業計算
+├── types/
+│   └── attendance.ts        ← 型定義・定数
+└── lib/
+    └── storage.ts           ← localStorage ラッパー
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 技術的に工夫した点
 
-## Learn More
+### 計算ロジックの分離
+労働時間・残業時間・みなし残業超過の計算を `utils/attendanceCalculator.ts` に集約し、コンポーネントからは関数を呼ぶだけにしました。単体テストを追加しやすい構造です。
 
-To learn more about Next.js, take a look at the following resources:
+### localStorage の安全な扱い
+SSR（Server-Side Rendering）環境では `window` が存在しないため、`typeof window === "undefined"` チェックを `lib/storage.ts` 内で実装。Next.js の App Router との共存を考慮しています。
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Zod v4 × React Hook Form v7 の型解決
+Zod v4 で `z.coerce.number()` のinput型が `unknown` になる問題に対し、`{ valueAsNumber: true }` オプションを使用してブラウザ側でキャストし、スキーマを `z.number()` で型安全に定義しています。
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### みなし残業の可視化
+月45時間の消化率をプログレスバーで表示し、超過した際はカラーを変更。SESで実際に問題になる「みなし残業の超過把握」を直感的に確認できます。
 
-## Deploy on Vercel
+### 翌日退勤への対応
+深夜作業で退勤時刻が出勤時刻より小さい場合（例：23:00出勤→翌1:00退勤）、24時間を加算して正確な労働時間を計算します。
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## ローカル起動方法
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+git clone <repository-url>
+cd kintai-dashboard
+npm install
+npm run dev
+```
+
+ブラウザで http://localhost:3000 を開きます。
+
+## 今後の改善案
+
+- CSV エクスポート機能（給与計算ソフトへのデータ連携）
+- 祝日判定の自動化（日本の祝日API連携）
+- 複数従業員・複数プロジェクトの管理
+- IndexedDB への移行（大量データ対応）
+- PWA 対応（オフライン利用・ホーム画面追加）
+- Chart.js による労働時間グラフ
+- Supabase 連携によるクラウド保存オプション
+
+## スクリーンショット
+
+> ※ `npm run dev` で起動後、各タブをキャプチャして追加してください。
+
+| ダッシュボード | 勤怠登録 |
+|---|---|
+| （スクリーンショット） | （スクリーンショット） |
+
+| 勤怠一覧 | 月次集計 |
+|---|---|
+| （スクリーンショット） | （スクリーンショット） |
