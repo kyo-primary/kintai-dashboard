@@ -1,18 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { AttendanceRecord, AttendanceFormData, FilterOptions } from "@/types/attendance";
-import { loadRecords, addRecord, updateRecord, deleteRecord, generateId } from "@/lib/storage";
+import { generateId } from "@/lib/storage";
+import { SAMPLE_RECORDS } from "@/lib/sampleData";
 import { calcAttendance, getCurrentYearMonth, getYearMonth } from "@/utils/attendanceCalculator";
 
 export function useAttendance() {
-  const [records, setRecords] = useState<AttendanceRecord[]>([]);
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  useEffect(() => {
-    setRecords(loadRecords());
-    setIsLoaded(true);
-  }, []);
+  const [records, setRecords] = useState<AttendanceRecord[]>(SAMPLE_RECORDS);
 
   const add = useCallback((data: AttendanceFormData) => {
     const now = new Date().toISOString();
@@ -22,32 +17,29 @@ export function useAttendance() {
       createdAt: now,
       updatedAt: now,
     };
-    const updated = addRecord(record);
-    setRecords(updated);
+    setRecords((prev) => [...prev, record]);
     return record;
   }, []);
 
   const update = useCallback((id: string, data: AttendanceFormData) => {
-    const existing = records.find((r) => r.id === id);
-    if (!existing) return null;
-    const record: AttendanceRecord = {
-      ...existing,
-      ...data,
-      updatedAt: new Date().toISOString(),
-    };
-    const updated = updateRecord(record);
-    setRecords(updated);
-    return record;
-  }, [records]);
+    let updated: AttendanceRecord | null = null;
+    setRecords((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        updated = { ...r, ...data, updatedAt: new Date().toISOString() };
+        return updated;
+      })
+    );
+    return updated;
+  }, []);
 
   const remove = useCallback((id: string) => {
-    const updated = deleteRecord(id);
-    setRecords(updated);
+    setRecords((prev) => prev.filter((r) => r.id !== id));
   }, []);
 
   const getFiltered = useCallback(
-    (filter: FilterOptions): AttendanceRecord[] => {
-      return records
+    (filter: FilterOptions, allRecords: AttendanceRecord[]): AttendanceRecord[] => {
+      return allRecords
         .filter((r) => {
           if (filter.yearMonth && getYearMonth(r.date) !== filter.yearMonth) return false;
           if (filter.onlyAbsent && !r.isAbsent) return false;
@@ -60,14 +52,14 @@ export function useAttendance() {
         })
         .sort((a, b) => a.date.localeCompare(b.date));
     },
-    [records]
+    []
   );
 
   const currentYearMonth = getCurrentYearMonth();
 
   return {
     records,
-    isLoaded,
+    isLoaded: true,
     add,
     update,
     remove,

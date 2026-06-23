@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { useAttendance } from "@/hooks/useAttendance";
 import { AttendanceRecord, AttendanceFormData, FilterOptions } from "@/types/attendance";
-import { calcMonthlySummary, getCurrentYearMonth, getYearMonth } from "@/utils/attendanceCalculator";
+import { calcMonthlySummary, getYearMonth } from "@/utils/attendanceCalculator";
 import DashboardCards from "@/components/DashboardCards";
 import AttendanceForm from "@/components/AttendanceForm";
 import AttendanceTable from "@/components/AttendanceTable";
@@ -37,8 +37,8 @@ export default function Home() {
   );
 
   const filteredRecords = useMemo(
-    () => getFiltered(filter),
-    [getFiltered, filter]
+    () => getFiltered(filter, records),
+    [getFiltered, filter, records]
   );
 
   const handleAdd = (data: AttendanceFormData) => {
@@ -275,7 +275,7 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t border-gray-200 bg-white mt-auto">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 text-xs text-gray-400 text-center">
-          データはブラウザのlocalStorageに保存されます
+          デモデータ表示中 — 操作はリロードでリセットされます
         </div>
       </footer>
     </div>
